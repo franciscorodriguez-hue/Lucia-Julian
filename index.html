@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hipertexto — 3 caminos, opciones en rectángulos negros</title>
+<meta name="description" content="Hipertexto jugable: opciones en rectángulos negros, flechas como caminos, textos sueltos como diálogo.">
+<style>
+  :root{
+    --bg:#0b0b0d; --fg:#eaeaf0; --muted:#a9a9b4;
+    --card:#141418; --ink:#000; --inkHover:#111;
+    --A:#5eead4; --B:#a78bfa; --C:#fca5a5; --final:#94a3b8;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:radial-gradient(900px 600px at 70% -10%, #1b1b23 0%, #0b0b0d 60%) no-repeat, var(--bg);color:var(--fg);font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;line-height:1.6;padding:20px;display:flex;align-items:center;justify-content:center;}
+  .app{width:min(1100px,100%);display:grid;grid-template-columns: 1.2fr .9fr;gap:18px}
+  .panel{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:16px;box-shadow:0 12px 28px rgba(0,0,0,.25);overflow:hidden}
+  header{grid-column:1/-1;padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);display:flex;justify-content:space-between;align-items:center;gap:10px}
+  h1{font-size:18px;margin:0;letter-spacing:.3px}
+  .left{padding:18px}
+  .right{padding:18px}
+  .scene{padding:14px 0}
+  .scene p{margin:0 0 10px 0}
+  .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.15em;margin-bottom:8px}
+  .choices{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+  /* Rectángulos negros = opciones clickeables */
+  .choice{appearance:none;background:#000;color:#fff;border:1px solid #000;padding:12px 16px;border-radius:10px;cursor:pointer;font-weight:800;letter-spacing:.02em;box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 10px 20px rgba(0,0,0,.35);transition:transform .06s ease, background .12s ease}
+  .choice:hover{background:#131313;transform:translateY(-1px)}
+  .toolbar{display:flex;gap:8px;margin-top:8px}
+  .btn{background:transparent;border:1px solid rgba(255,255,255,.18);color:var(--fg);padding:10px 12px;border-radius:10px;cursor:pointer}
+  .muted{color:var(--muted);font-size:12px;margin-top:10px}
+  .map-title{font-weight:700;margin-bottom:6px}
+  .track{display:flex;align-items:center;gap:8px;margin:10px 0;padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02)}
+  .node{display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.12);font-weight:700;font-size:12px;min-width:46px}
+  .arrow{display:inline-flex;align-items:center;justify-content:center;opacity:.9}
+  .A .node{box-shadow: 0 0 0 2px var(--A) inset}
+  .B .node{box-shadow: 0 0 0 2px var(--B) inset}
+  .C .node{box-shadow: 0 0 0 2px var(--C) inset}
+  .FINAL.node{box-shadow: 0 0 0 2px var(--final) inset}
+  .active{outline:2px solid #fff;outline-offset:2px}
+  .legend{display:flex;gap:10px;flex-wrap:wrap}
+  .key{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .sq{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .sq.A{background:var(--A)} .sq.B{background:var(--B)} .sq.C{background:var(--C)}
+  footer{grid-column:1/-1;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+  a.link{color:#9ad1ff;text-decoration:none}
+  @media (max-width:860px){ .app{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Hipertexto — Opciones (rectángulos negros) · Flechas (caminos) · Textos (diálogos)</h1>
+    <div class="legend">
+      <span class="key"><span class="sq A"></span>Camino A</span>
+      <span class="key"><span class="sq B"></span>Camino B</span>
+      <span class="key"><span class="sq C"></span>Camino C</span>
+    </div>
+  </header>
+
+  <!-- Narrativa + Opciones -->
+  <section class="panel left">
+    <div class="label">Diálogos y situación</div>
+    <div id="text" class="scene"></div>
+    <div class="label" style="margin-top:12px">Opciones (rectángulos negros)</div>
+    <div id="choices" class="choices"></div>
+
+    <div class="toolbar">
+      <button class="btn" id="restart">Reiniciar</button>
+      <button class="btn" id="share">Copiar enlace del camino</button>
+    </div>
+    <div class="muted" id="crumbs">Camino: —</div>
+  </section>
+
+  <!-- Mapa con flechas -->
+  <aside class="panel right">
+    <div class="map-title">Mapa (flechas = caminos)</div>
+    <div id="mapA" class="track A">
+      <span class="node" data-node="A1">A1</span>
+      <span class="arrow">→</span>
+      <span class="node" data-node="A2">A2</span>
+      <span class="arrow">→</span>
+      <span class="node" data-node="A3">A3</span>
+      <span class="arrow">→</span>
+      <span class="node FINAL" data-node="FINAL">Final</span>
+    </div>
+    <div id="mapB" class="track B">
+      <span class="node" data-node="B1">B1</span>
+      <span class="arrow">→</span>
+      <span class="node" data-node="B2">B2</span>
+      <span class="arrow">→</span>
+      <span class="node" data-node="B3">B3</span>
+      <span class="arrow">→</span>
+      <span class="node FINAL" data-node="FINAL">Final</span>
+    </div>
+    <div id="mapC" class="track C">
+      <span class="node" data-node="C1">C1</span>
+      <span class="arrow">→</span>
+      <span class="node" data-node="C2">C2</span>
+      <span class="arrow">→</span>
+      <span class="node" data-node="C3">C3</span>
+      <span class="arrow">→</span>
+      <span class="node FINAL" data-node="FINAL">Final</span>
+    </div>
+  </aside>
+
+  <footer>
+    <span>Todo en un solo archivo HTML. Publicalo en GitHub Pages.</span>
+    <a class="link" href="#" id="how">¿Cómo publicarlo?</a>
+  </footer>
+</div>
+
+<script>
+/* DATA — Tres caminos separados (A, B, C), textos sueltos = narrativa */
+const FINAL_NODE = {
+  id:"FINAL",
+  text:`
+    <p><strong>Final único.</strong> Lucía despierta en un cuarto blanco que te ciega. Un chaleco de fuerza limita sus movimientos.</p>
+    <p>Una voz: “Dale, tomá tus pastillas”.</p>
+    <p>Al enfocar, ve a Julián repitiendo su nombre. Fin.</p>
+  `,
+  options:[{label:"Reiniciar", to:"START", tag:null}]
+};
+
+const STORY = {
+  START:{
+    id:"START",
+    text:`
+      <p><em>Bar pequeño, noche de lluvia.</em> Lucía y Julián se reencuentran. Tensión, silencios, dudas.</p>
+      <p>Él la mira: “Necesito decirte algo sobre Sofía”.</p>
+    `,
+    options:[
+      {label:"Camino A — Frialdad", to:"A1", tag:"A"},
+      {label:"Camino B — Espera", to:"B1", tag:"B"},
+      {label:"Camino C — Ternura", to:"C1", tag:"C"}
+    ]
+  },
+  /* A */
+  A1:{id:"A1", text:`<p>(A1) Lucía finge calma y frialdad. Él baja la voz: “Es sobre Sofía”.</p>`, options:[{label:"Seguir", to:"A2", tag:"A"}]},
+  A2:{id:"A2", text:`<p>(A2) “A veces, cuando llovía, escuchaba tu risa en otra persona”. “Sofía tuvo un accidente hace dos meses”.</p>`, options:[{label:"Seguir", to:"A3", tag:"A"}]},
+  A3:{id:"A3", text:`<p>(A3) La noticia la quiebra. “No fue tu culpa”. Se aflojan las defensas. “¿Y si no lo arruinamos?”</p>`, options:[{label:"Ir al final", to:"FINAL", tag:"A"}]},
+  /* B */
+  B1:{id:"B1", text:`<p>(B1) Silencio. Golpeteo de lluvia en el vidrio. “Es sobre Sofía”.</p>`, options:[{label:"Seguir", to:"B2", tag:"B"}]},
+  B2:{id:"B2", text:`<p>(B2) “Sofía venía de un show mío... el auto no frenó”. El bar se apaga alrededor.</p>`, options:[{label:"Seguir", to:"B3", tag:"B"}]},
+  B3:{id:"B3", text:`<p>(B3) “No te olvidé”. Él le toma la mano. “Esta vez no me bajo antes de la parada”.</p>`, options:[{label:"Ir al final", to:"FINAL", tag:"B"}]},
+  /* C */
+  C1:{id:"C1", text:`<p>(C1) Ternura en el saludo. “Necesito contarte sobre Sofía”.</p>`, options:[{label:"Seguir", to:"C2", tag:"C"}]},
+  C2:{id:"C2", text:`<p>(C2) “Venía de verme tocar...”. Susurro. Culpa flotando entre ambos.</p>`, options:[{label:"Seguir", to:"C3", tag:"C"}]},
+  C3:{id:"C3", text:`<p>(C3) Ríen por inercia cuando llega otra copa. “Probemos de nuevo, con cuidado”.</p>`, options:[{label:"Ir al final", to:"FINAL", tag:"C"}]},
+  FINAL: FINAL_NODE
+};
+
+const textEl = document.getElementById('text');
+const choicesEl = document.getElementById('choices');
+const crumbsEl = document.getElementById('crumbs');
+const restartBtn = document.getElementById('restart');
+const shareBtn = document.getElementById('share');
+const howLink = document.getElementById('how');
+
+let path=[], currentTrack=null;
+
+function setActiveOnMap(nodeId){
+  document.querySelectorAll('.node').forEach(n=>n.classList.remove('active'));
+  document.querySelectorAll('.node[data-node="'+nodeId+'"]').forEach(n=>n.classList.add('active'));
+}
+function render(id){
+  const node = STORY[id];
+  if(!node) return;
+  path.push(id);
+  textEl.innerHTML = node.text;
+  // opciones = rectángulos negros
+  choicesEl.innerHTML = "";
+  (node.options||[]).forEach(opt=>{
+    const btn=document.createElement('button');
+    btn.className='choice';
+    btn.textContent=opt.label;
+    btn.addEventListener('click',()=>go(opt.to, opt.tag||null));
+    choicesEl.appendChild(btn);
+  });
+  crumbsEl.textContent = "Camino: " + path.join(" → ");
+  setActiveOnMap(id);
+  updateHash();
+}
+function go(id, tag){
+  // bloquear cruces
+  if(id!=="START" && id!=="FINAL"){
+    const track = id[0]; // A/B/C
+    if(!currentTrack) currentTrack = track;
+    if(currentTrack !== track){
+      alert("No se puede cruzar a otro camino. Usá Reiniciar para cambiar de ruta.");
+      return;
+    }
+  }
+  render(id);
+}
+function restart(){
+  path=[]; currentTrack=null; render("START");
+}
+function updateHash(){
+  history.replaceState(null,"","#p="+encodeURIComponent(path.join(">")));
+}
+function loadFromHash(){
+  const h=location.hash;
+  if(!h.startsWith("#p=")) return false;
+  const seq=decodeURIComponent(h.slice(3)).split(">").filter(Boolean);
+  let tmp=null;
+  for(const id of seq){
+    if(!STORY[id]) return false;
+    if(id!=="START"&&id!=="FINAL"){
+      const t=id[0];
+      if(!tmp) tmp=t; else if(tmp!==t) return false;
+    }
+  }
+  path=[]; currentTrack=tmp;
+  render(seq[0]);
+  for(let i=1;i<seq.length;i++) render(seq[i]);
+  return true;
+}
+restartBtn.addEventListener('click', restart);
+shareBtn.addEventListener('click', async ()=>{
+  const url=location.href;
+  try{ await navigator.clipboard.writeText(url); shareBtn.textContent="Enlace copiado ✅"; setTimeout(()=>shareBtn.textContent="Copiar enlace del camino",1400);}catch(e){ prompt("Copiá este enlace:", url);}
+});
+howLink.addEventListener('click', (e)=>{
+  e.preventDefault();
+  alert(`Publicalo en GitHub Pages:
+1) Creá un repo nuevo y subí este index.html a la raíz.
+2) Settings → Pages → Deploy from a branch.
+3) Elegí "main" y carpeta "/ (root)".
+4) El sitio queda en https://TU-USUARIO.github.io/NOMBRE-DEL-REPO`);
+});
+if(!loadFromHash()) render("START");
+</script>
+</body>
+</html>
